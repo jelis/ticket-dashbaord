@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 
+import { TicketVolumeChart } from "@/components/ticket-volume-chart";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -101,10 +102,18 @@ export default function AnalyticsPage() {
             ))}
       </div>
 
-      <div className="flex h-70 items-center justify-center rounded-[14px] border border-border bg-surface">
-        <span className="font-mono text-[12.5px] text-muted-foreground">
-          [ ticket volume chart — connect analytics data ]
-        </span>
+      <div className="rounded-[14px] border border-border bg-surface p-4.5">
+        <div className="mb-3">
+          <h2 className="text-[13.5px] font-semibold">Ticket Volume</h2>
+          <p className="text-[11.5px] text-muted-foreground">
+            Created per day · last 14 days
+          </p>
+        </div>
+        {isPending || !tickets ? (
+          <Skeleton className="h-70 w-full rounded-lg" />
+        ) : (
+          <TicketVolumeChart tickets={tickets} />
+        )}
       </div>
     </div>
   );

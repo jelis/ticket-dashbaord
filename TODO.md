@@ -16,4 +16,5 @@
 - agenten nur nach regeln schieben 
 - unit tests für die regeln aus dem text 
 - fixtures anpassen dass sie sinn machen, zum beispiel wirklich tickets mit ähnlichem problem abgeschlossen mit lösung und nicht offen? 
+- playwright?
 - 
