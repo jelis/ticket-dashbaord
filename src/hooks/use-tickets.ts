@@ -1,6 +1,11 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { api, type ApiError, type TicketFilters } from "@/lib/api-client";
@@ -26,6 +31,9 @@ export function useTickets(filters: TicketFilters = {}) {
   return useQuery({
     queryKey: ticketKeys.list(filters),
     queryFn: () => api.tickets.list(filters),
+    // Keep showing the previous list while a filter change refetches,
+    // instead of flashing the skeleton on every filter switch.
+    placeholderData: keepPreviousData,
   });
 }
 

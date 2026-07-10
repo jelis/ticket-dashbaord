@@ -11,7 +11,10 @@ import { useRelatedTickets } from "@/hooks/use-tickets";
  * provides the card chrome.
  */
 export function RelatedTickets({ ticketId }: { ticketId: number }) {
-  const { data, isPending, isError } = useRelatedTickets(ticketId, 3);
+  const { data, isPending, isError, isFetching, refetch } = useRelatedTickets(
+    ticketId,
+    3,
+  );
 
   return (
     <div className="flex flex-col gap-2">
@@ -23,9 +26,19 @@ export function RelatedTickets({ ticketId }: { ticketId: number }) {
         </div>
       )}
       {isError && (
-        <p className="text-[12.5px] text-destructive">
-          Could not load related tickets.
-        </p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-[12.5px] text-destructive">
+            Could not load related tickets.
+          </p>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            disabled={isFetching}
+            className="shrink-0 rounded-[7px] border border-input bg-card px-2.5 py-1.25 text-[11.5px] text-subtle transition-colors hover:border-ring/60 hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
+          >
+            Try again
+          </button>
+        </div>
       )}
       {data && data.length === 0 && (
         <p className="text-[12.5px] text-muted-foreground">

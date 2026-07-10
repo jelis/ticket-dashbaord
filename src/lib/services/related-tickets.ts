@@ -80,7 +80,7 @@ export async function findRelatedTickets(
     )
     SELECT
       *,
-      ((CASE WHEN "sameCategory" THEN 1 ELSE 0 END) * ${CATEGORY_WEIGHT} + "tagOverlapRatio" * ${TAG_WEIGHT})::float8 AS score
+      ((CASE WHEN "sameCategory" THEN 1 ELSE 0 END) * ${CATEGORY_WEIGHT}::float8 + "tagOverlapRatio" * ${TAG_WEIGHT}::float8)::float8 AS score
     FROM scored
     ORDER BY score DESC, id ASC
     LIMIT ${limit}

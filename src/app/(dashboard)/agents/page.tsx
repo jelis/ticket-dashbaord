@@ -67,6 +67,16 @@ export default function AgentsPage() {
     defaultValues: { name: "", email: "" },
   });
 
+  function closeAddAgent() {
+    // Keep the dialog open while the request is in flight so a stray
+    // backdrop click or Escape can't discard it mid-submit.
+    if (createAgent.isPending) {
+      return;
+    }
+    form.reset();
+    setShowAddAgent(false);
+  }
+
   function onSubmit(input: CreateAgentInput) {
     createAgent.mutate(input, {
       onSuccess: () => {
@@ -185,19 +195,19 @@ export default function AgentsPage() {
                   <div>
                     <p className="mb-0.75 text-muted-foreground">Open</p>
                     <p className="font-mono text-[17px] font-semibold">
-                      {stats.open}
+                      {tickets ? stats.open : "—"}
                     </p>
                   </div>
                   <div>
                     <p className="mb-0.75 text-muted-foreground">Resolved</p>
                     <p className="font-mono text-[17px] font-semibold">
-                      {stats.resolved}
+                      {tickets ? stats.resolved : "—"}
                     </p>
                   </div>
                   <div>
                     <p className="mb-0.75 text-muted-foreground">Total</p>
                     <p className="font-mono text-[17px] font-semibold">
-                      {stats.total}
+                      {tickets ? stats.total : "—"}
                     </p>
                   </div>
                 </div>
@@ -209,7 +219,7 @@ export default function AgentsPage() {
 
       <Modal
         open={showAddAgent}
-        onClose={() => setShowAddAgent(false)}
+        onClose={closeAddAgent}
         title="Add Agent"
         className="max-w-105"
       >
@@ -227,6 +237,7 @@ export default function AgentsPage() {
             <Input
               id="agent-name"
               placeholder="Jane Doe"
+              autoFocus
               aria-invalid={form.formState.errors.name ? true : undefined}
               disabled={createAgent.isPending}
               {...form.register("name")}
@@ -262,7 +273,7 @@ export default function AgentsPage() {
             <Button
               type="button"
               variant="outline"
-              onClick={() => setShowAddAgent(false)}
+              onClick={closeAddAgent}
               disabled={createAgent.isPending}
               className="h-9.5 px-4 text-[13.5px]"
             >

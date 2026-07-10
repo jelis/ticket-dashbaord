@@ -52,7 +52,8 @@ interface NewTicketDialogProps {
 }
 
 export function NewTicketDialog({ open, onClose }: NewTicketDialogProps) {
-  const { data: agents } = useAgents();
+  const agentsQuery = useAgents();
+  const agents = agentsQuery.data;
   const createTicket = useCreateTicket();
   const [tags, setTags] = useState<string[]>([]);
   const [tagsInput, setTagsInput] = useState("");
@@ -79,6 +80,11 @@ export function NewTicketDialog({ open, onClose }: NewTicketDialogProps) {
   }
 
   function close() {
+    // Don't let backdrop/Escape discard the form while the request is
+    // in flight; Cancel is disabled for the same reason.
+    if (createTicket.isPending) {
+      return;
+    }
     reset();
     onClose();
   }
@@ -92,6 +98,12 @@ export function NewTicketDialog({ open, onClose }: NewTicketDialogProps) {
   }
 
   function handleSubmit(values: NewTicketValues) {
+    // A tag typed but not yet committed with Enter still counts.
+    const pending = tagsInput.trim().toLowerCase();
+    const finalTags =
+      pending && !tags.includes(pending) && tags.length < 10
+        ? [...tags, pending]
+        : tags;
     createTicket.mutate(
       {
         title: values.title,
@@ -101,9 +113,14 @@ export function NewTicketDialog({ open, onClose }: NewTicketDialogProps) {
         requesterId: Number(values.requesterId),
         assigneeId:
           values.assigneeId === UNASSIGNED ? null : Number(values.assigneeId),
-        tags,
+        tags: finalTags,
       },
-      { onSuccess: close },
+      {
+        onSuccess: () => {
+          reset();
+          onClose();
+        },
+      },
     );
   }
 
@@ -120,6 +137,7 @@ export function NewTicketDialog({ open, onClose }: NewTicketDialogProps) {
           <Input
             id="new-ticket-title"
             placeholder="Short summary of the issue"
+            autoFocus
             aria-invalid={errors.title ? true : undefined}
             disabled={createTicket.isPending}
             {...form.register("title")}
@@ -157,6 +175,7 @@ export function NewTicketDialog({ open, onClose }: NewTicketDialogProps) {
               <button
                 key={option}
                 type="button"
+                disabled={createTicket.isPending}
                 onClick={() => form.setValue("priority", option)}
                 aria-pressed={priority === option}
                 className={cn(
@@ -197,7 +216,7 @@ export function NewTicketDialog({ open, onClose }: NewTicketDialogProps) {
             <select
               id="new-ticket-assignee"
               className={SELECT_CLASS}
-              disabled={createTicket.isPending}
+              disabled={createTicket.isPending || agentsQuery.isPending}
               {...form.register("assigneeId")}
             >
               <option value={UNASSIGNED}>Unassigned</option>
@@ -218,16 +237,33 @@ export function NewTicketDialog({ open, onClose }: NewTicketDialogProps) {
             id="new-ticket-requester"
             className={SELECT_CLASS}
             aria-invalid={errors.requesterId ? true : undefined}
-            disabled={createTicket.isPending}
+            disabled={createTicket.isPending || agentsQuery.isPending}
             {...form.register("requesterId")}
           >
-            <option value="">Select a requester</option>
+            <option value="">
+              {agentsQuery.isPending
+                ? "Loading agents…"
+                : "Select a requester"}
+            </option>
             {agents?.map((agent) => (
               <option key={agent.id} value={String(agent.id)}>
                 {agent.name}
               </option>
             ))}
           </select>
+          {agentsQuery.isError && (
+            <p className="mt-1.25 flex items-center gap-2 text-xs text-destructive">
+              Could not load agents — the requester list is empty.
+              <button
+                type="button"
+                onClick={() => agentsQuery.refetch()}
+                disabled={agentsQuery.isFetching}
+                className="underline underline-offset-2 transition-colors hover:text-foreground disabled:opacity-50"
+              >
+                Try again
+              </button>
+            </p>
+          )}
           {errors.requesterId && (
             <p className="mt-1.25 text-xs text-destructive">
               {errors.requesterId.message}
@@ -250,8 +286,13 @@ export function NewTicketDialog({ open, onClose }: NewTicketDialogProps) {
               }
             }}
             placeholder="Type a tag and press Enter"
-            disabled={createTicket.isPending}
+            disabled={createTicket.isPending || tags.length >= 10}
           />
+          {tags.length >= 10 && (
+            <p className="mt-1.25 text-[11px] text-faint">
+              Maximum of 10 tags reached.
+            </p>
+          )}
           {tags.length > 0 && (
             <div className="mt-2 flex flex-wrap gap-1.5">
               {tags.map((tag) => (
