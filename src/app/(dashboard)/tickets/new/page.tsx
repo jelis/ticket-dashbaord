@@ -3,7 +3,9 @@
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 
+import { useAuth } from "@/components/auth-provider";
 import { TicketForm } from "@/components/ticket-form";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -20,8 +22,19 @@ import { useCreateTicket } from "@/hooks/use-tickets";
 
 export default function NewTicketPage() {
   const router = useRouter();
+  const { canCreateTicket } = useAuth();
   const { data: agents, isPending, isError } = useAgents();
   const createTicket = useCreateTicket();
+
+  useEffect(() => {
+    if (!canCreateTicket) {
+      router.replace("/tickets");
+    }
+  }, [canCreateTicket, router]);
+
+  if (!canCreateTicket) {
+    return null;
+  }
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">

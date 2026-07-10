@@ -6,6 +6,7 @@ import { PRIORITY_DOT_CLASSES } from "@/components/priority-badge";
 import { avatarColor, initials } from "@/lib/avatar";
 import {
   CATEGORY_COLORS,
+  CATEGORY_LABELS,
   PRIORITY_LABELS,
   type TicketCategory,
 } from "@/lib/constants";
@@ -24,6 +25,20 @@ export function ticketCode(id: number): string {
   return `TK-${String(id).padStart(3, "0")}`;
 }
 
+function resolveCategoryColor(category: string): string {
+  if (category in CATEGORY_COLORS) {
+    return CATEGORY_COLORS[category as TicketCategory];
+  }
+
+  const categoryEntry = Object.entries(CATEGORY_LABELS).find(
+    ([, label]) => label === category,
+  );
+
+  return categoryEntry
+    ? CATEGORY_COLORS[categoryEntry[0] as TicketCategory]
+    : "bg-slate-500";
+}
+
 export function TicketCard({
   ticket,
   draggable = false,
@@ -31,8 +46,7 @@ export function TicketCard({
   onDragStart,
   onDragEnd,
 }: TicketCardProps) {
-  const categoryClass =
-    CATEGORY_COLORS[ticket.category as TicketCategory] ?? "bg-slate-500";
+  const categoryClass = resolveCategoryColor(ticket.category);
 
   return (
     <Link href={`/tickets/${ticket.id}`} className="block">
@@ -58,10 +72,20 @@ export function TicketCard({
           isDragging && "opacity-60 ring-2 ring-violet-500/60",
         )}
       >
-        <div
-          className={cn("mb-2.5 h-1 w-8.5 rounded-[3px]", categoryClass)}
-          aria-hidden
-        />
+        <div className="mb-2.5 flex items-center justify-between gap-2">
+          <div
+            className={cn("h-1 w-8.5 rounded-[3px]", categoryClass)}
+            aria-hidden
+          />
+          {ticket.suggestedForMe && (
+            <span
+              className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-1.5 py-0.5 text-[9.5px] font-medium tracking-wide text-emerald-700 uppercase dark:text-emerald-300"
+              title="You resolved a similar ticket — you could take this one over"
+            >
+              Suggested
+            </span>
+          )}
+        </div>
         <p className="mb-2.5 line-clamp-2 text-[13px] leading-[1.4] font-medium">
           {ticket.title}
         </p>
@@ -78,7 +102,7 @@ export function TicketCard({
             >
               {ticket.assignee ? initials(ticket.assignee.name) : "?"}
             </span>
-            <span className="font-mono text-[10.5px] text-faint">
+            <span className="font-mono text-[10.5px] text-subtle">
               {ticketCode(ticket.id)}
             </span>
           </div>
@@ -90,7 +114,7 @@ export function TicketCard({
               )}
               aria-hidden
             />
-            <span className="text-[10.5px] text-faint">
+            <span className="text-[10.5px] text-subtle">
               {PRIORITY_LABELS[ticket.priority]}
             </span>
           </span>

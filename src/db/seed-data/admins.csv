@@ -1,0 +1,4 @@
+id,tenant_id,name,email,role,created_at,updated_at
+15,1,Region Alpha Admin,admin.t1@omnihealth-support.net,admin,2026-05-15T09:00:00.000000,2026-07-12T12:04:28.880097
+16,2,Region Beta Admin,admin.t2@omnihealth-support.net,admin,2026-05-15T09:00:00.000000,2026-07-12T12:04:28.880097
+17,,Sam Rivera,superadmin@supportdesk.dev,super_admin,2026-05-15T09:00:00.000000,2026-07-12T12:04:28.880097

@@ -1,0 +1,2 @@
+CREATE TYPE "public"."ticket_category" AS ENUM('Software Bug', 'Update Issue', 'User Access', 'Network', 'Hardware Integration');--> statement-breakpoint
+ALTER TABLE "tickets" ALTER COLUMN "category" TYPE "ticket_category" USING "category"::"ticket_category";

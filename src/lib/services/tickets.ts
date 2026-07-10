@@ -1,7 +1,7 @@
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, count, desc, eq } from "drizzle-orm";
 
 import { db } from "@/db";
-import { tickets, ticketTags } from "@/db/schema";
+import { comments, tickets, ticketTags } from "@/db/schema";
 import type {
   CommentDTO,
   TicketDetailDTO,
@@ -12,6 +12,7 @@ import type {
   TicketListQuery,
   UpdateTicketInput,
 } from "@/lib/validations/ticket";
+import { findTakeoverSuggestionIds } from "./ticket-suggestions";
 
 const agentSummaryColumns = {
   columns: { id: true, name: true, email: true },
@@ -19,25 +20,47 @@ const agentSummaryColumns = {
 
 type TicketListRow = Awaited<ReturnType<typeof queryTicketList>>[number];
 
-function queryTicketList(query: TicketListQuery) {
+export function isAssignmentOnlyUpdate(input: UpdateTicketInput): boolean {
+  return Object.keys(input).every((field) => field === "assigneeId");
+}
+
+function queryTicketList(tenantId: number, query: TicketListQuery) {
   const conditions = [
+    eq(tickets.tenantId, tenantId),
     query.status ? eq(tickets.status, query.status) : undefined,
     query.priority ? eq(tickets.priority, query.priority) : undefined,
+    query.category ? eq(tickets.category, query.category) : undefined,
   ].filter((condition) => condition !== undefined);
 
   return db.query.tickets.findMany({
-    where: conditions.length > 0 ? and(...conditions) : undefined,
+    where: and(...conditions),
     orderBy: [desc(tickets.createdAt)],
     with: {
       tags: { columns: { tag: true } },
       requester: agentSummaryColumns,
       assignee: agentSummaryColumns,
-      comments: { columns: { id: true } },
     },
   });
 }
 
-function serializeListRow(row: TicketListRow): TicketListItemDTO {
+/** Comment counts aggregated in SQL — the list never loads comment rows. */
+async function countCommentsByTicket(
+  tenantId: number,
+): Promise<Map<number, number>> {
+  const rows = await db
+    .select({ ticketId: comments.ticketId, commentCount: count() })
+    .from(comments)
+    .innerJoin(tickets, eq(comments.ticketId, tickets.id))
+    .where(eq(tickets.tenantId, tenantId))
+    .groupBy(comments.ticketId);
+
+  return new Map(rows.map((row) => [row.ticketId, row.commentCount]));
+}
+
+function serializeListRow(
+  row: TicketListRow,
+  commentCount: number,
+): TicketListItemDTO {
   return {
     id: row.id,
     title: row.title,
@@ -52,22 +75,32 @@ function serializeListRow(row: TicketListRow): TicketListItemDTO {
     tags: row.tags.map((tag) => tag.tag).sort(),
     requester: row.requester,
     assignee: row.assignee,
-    commentCount: row.comments.length,
+    commentCount,
   };
 }
 
 export async function listTickets(
+  tenantId: number,
   query: TicketListQuery,
+  viewerAgentId: number,
 ): Promise<TicketListItemDTO[]> {
-  const rows = await queryTicketList(query);
-  return rows.map(serializeListRow);
+  const [rows, commentCounts, takeoverIds] = await Promise.all([
+    queryTicketList(tenantId, query),
+    countCommentsByTicket(tenantId),
+    findTakeoverSuggestionIds(tenantId, viewerAgentId),
+  ]);
+  return rows.map((row) => ({
+    ...serializeListRow(row, commentCounts.get(row.id) ?? 0),
+    suggestedForMe: takeoverIds.has(row.id),
+  }));
 }
 
 export async function getTicketDetail(
+  tenantId: number,
   id: number,
 ): Promise<TicketDetailDTO | null> {
   const row = await db.query.tickets.findFirst({
-    where: eq(tickets.id, id),
+    where: and(eq(tickets.id, id), eq(tickets.tenantId, tenantId)),
     with: {
       tags: { columns: { tag: true } },
       requester: agentSummaryColumns,
@@ -112,6 +145,7 @@ export async function getTicketDetail(
 }
 
 export async function createTicket(
+  tenantId: number,
   input: CreateTicketInput,
 ): Promise<TicketDetailDTO> {
   const uniqueTags = [...new Set(input.tags)];
@@ -120,6 +154,7 @@ export async function createTicket(
     const [ticket] = await tx
       .insert(tickets)
       .values({
+        tenantId,
         title: input.title,
         description: input.description,
         priority: input.priority,
@@ -138,7 +173,7 @@ export async function createTicket(
     return ticket;
   });
 
-  const detail = await getTicketDetail(created.id);
+  const detail = await getTicketDetail(tenantId, created.id);
   if (!detail) {
     throw new Error(`Ticket ${created.id} vanished right after creation`);
   }
@@ -146,11 +181,12 @@ export async function createTicket(
 }
 
 export async function updateTicket(
+  tenantId: number,
   id: number,
   input: UpdateTicketInput,
 ): Promise<TicketDetailDTO | null> {
   const existing = await db.query.tickets.findFirst({
-    where: eq(tickets.id, id),
+    where: and(eq(tickets.id, id), eq(tickets.tenantId, tenantId)),
     columns: { id: true },
   });
   if (!existing) {
@@ -176,13 +212,16 @@ export async function updateTicket(
     }
   });
 
-  return getTicketDetail(id);
+  return getTicketDetail(tenantId, id);
 }
 
-export async function deleteTicket(id: number): Promise<boolean> {
+export async function deleteTicket(
+  tenantId: number,
+  id: number,
+): Promise<boolean> {
   const deleted = await db
     .delete(tickets)
-    .where(eq(tickets.id, id))
+    .where(and(eq(tickets.id, id), eq(tickets.tenantId, tenantId)))
     .returning({ id: tickets.id });
   return deleted.length > 0;
 }

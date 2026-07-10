@@ -47,6 +47,8 @@ describe("isValidTransition", () => {
 describe("getValidNextStatuses", () => {
   it("returns the single next status for non-terminal states", () => {
     expect(getValidNextStatuses("open")).toEqual(["in_progress"]);
+    expect(getValidNextStatuses("open", null)).toEqual([]);
+    expect(getValidNextStatuses("open", 7)).toEqual(["in_progress"]);
     expect(getValidNextStatuses("in_progress")).toEqual(["resolved"]);
     expect(getValidNextStatuses("resolved")).toEqual(["closed"]);
   });
@@ -102,6 +104,20 @@ describe("checkStatusChange", () => {
 
   it("allows resolving once a resolution note exists", () => {
     expect(checkStatusChange("in_progress", "resolved", 1)).toEqual({
+      allowed: true,
+    });
+  });
+
+  it("rejects moving an unassigned open ticket to in progress", () => {
+    const result = checkStatusChange("open", "in_progress", 0, null);
+    expect(result.allowed).toBe(false);
+    if (!result.allowed) {
+      expect(result.reason).toMatch(/assign the ticket/i);
+    }
+  });
+
+  it("allows moving an assigned open ticket to in progress", () => {
+    expect(checkStatusChange("open", "in_progress", 0, 7)).toEqual({
       allowed: true,
     });
   });

@@ -89,7 +89,7 @@ export function TicketForm({
       title: "",
       description: "",
       priority: "medium",
-      category: "technical",
+      category: "Software Bug",
       requesterId: "",
       assigneeId: UNASSIGNED,
       tags: "",

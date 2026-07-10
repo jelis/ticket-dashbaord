@@ -12,11 +12,11 @@ export const TICKET_PRIORITIES = ["low", "medium", "high", "urgent"] as const;
 export type TicketPriority = (typeof TICKET_PRIORITIES)[number];
 
 export const TICKET_CATEGORIES = [
-  "billing",
-  "technical",
-  "account",
-  "feature_request",
-  "other",
+  "Software Bug",
+  "Update Issue",
+  "User Access",
+  "Network",
+  "Hardware Integration",
 ] as const;
 
 export type TicketCategory = (typeof TICKET_CATEGORIES)[number];
@@ -36,18 +36,18 @@ export const PRIORITY_LABELS: Record<TicketPriority, string> = {
 };
 
 export const CATEGORY_LABELS: Record<TicketCategory, string> = {
-  billing: "Billing",
-  technical: "Technical",
-  account: "Account",
-  feature_request: "Feature Request",
-  other: "Other",
+  "Software Bug": "Software Bug",
+  "Update Issue": "Update Issue",
+  "User Access": "User Access",
+  "Network": "Network",
+  "Hardware Integration": "Hardware Integration",
 };
 
 /** Category accent used for the color bar on board cards. */
 export const CATEGORY_COLORS: Record<TicketCategory, string> = {
-  billing: "bg-amber-500",
-  technical: "bg-blue-500",
-  account: "bg-violet-600",
-  feature_request: "bg-emerald-500",
-  other: "bg-slate-500",
+  "Software Bug": "bg-red-500",
+  "Update Issue": "bg-yellow-500",
+  "User Access": "bg-purple-500",
+  "Network": "bg-blue-500",
+  "Hardware Integration": "bg-orange-500",
 };

@@ -58,6 +58,7 @@ export const updateTicketStatusSchema = z
 export const ticketListQuerySchema = z.object({
   status: z.enum(TICKET_STATUSES).optional(),
   priority: z.enum(TICKET_PRIORITIES).optional(),
+  category: z.enum(TICKET_CATEGORIES).optional(),
 });
 
 export const relatedTicketsQuerySchema = z.object({

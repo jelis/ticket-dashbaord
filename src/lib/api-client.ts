@@ -1,11 +1,16 @@
-import type { TicketPriority, TicketStatus } from "@/lib/constants";
+import type { TicketCategory, TicketPriority, TicketStatus } from "@/lib/constants";
+import { readTenantCookie, TENANT_HEADER } from "@/lib/tenant";
 import type {
   AgentDTO,
   ApiErrorBody,
   CommentDTO,
+  LoginUserDTO,
   RelatedTicketDTO,
+  SessionUserDTO,
+  TenantDTO,
   TicketDetailDTO,
   TicketListItemDTO,
+  TicketStatusTransitionsDTO,
 } from "@/lib/types";
 import type {
   CreateAgentInput,
@@ -29,9 +34,13 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  // The tenant cookie travels automatically; sending it as an explicit
+  // header too keeps the tenant contract visible in every request.
+  const tenantId = readTenantCookie();
   const response = await fetch(path, {
     ...init,
     headers: {
+      ...(tenantId !== null ? { [TENANT_HEADER]: String(tenantId) } : {}),
       ...(init?.body !== undefined
         ? { "content-type": "application/json" }
         : {}),
@@ -63,9 +72,23 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export interface TicketFilters {
   status?: TicketStatus;
   priority?: TicketPriority;
+  category?: TicketCategory;
 }
 
 export const api = {
+  auth: {
+    me: () => request<SessionUserDTO>("/api/auth/me"),
+    users: () => request<LoginUserDTO[]>("/api/auth/users"),
+    login: (agentId: number) =>
+      request<SessionUserDTO>("/api/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ agentId }),
+      }),
+    logout: () => request<void>("/api/auth/logout", { method: "POST" }),
+  },
+  tenants: {
+    list: () => request<TenantDTO[]>("/api/tenants"),
+  },
   agents: {
     list: () => request<AgentDTO[]>("/api/agents"),
     get: (id: number) => request<AgentDTO>(`/api/agents/${id}`),
@@ -87,6 +110,7 @@ export const api = {
       const params = new URLSearchParams();
       if (filters.status) params.set("status", filters.status);
       if (filters.priority) params.set("priority", filters.priority);
+      if (filters.category) params.set("category", filters.category);
       const query = params.toString();
       return request<TicketListItemDTO[]>(
         `/api/tickets${query ? `?${query}` : ""}`,
@@ -110,6 +134,8 @@ export const api = {
         method: "PATCH",
         body: JSON.stringify({ status }),
       }),
+    statusTransitions: (id: number) =>
+      request<TicketStatusTransitionsDTO>(`/api/tickets/${id}/status`),
     related: (id: number, n = 3) =>
       request<RelatedTicketDTO[]>(`/api/tickets/${id}/related?n=${n}`),
     comments: {

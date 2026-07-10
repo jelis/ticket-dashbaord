@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 
 import { db } from "@/db";
@@ -11,29 +11,38 @@ import {
   readJsonBody,
   validationError,
 } from "@/lib/api-utils";
-import { agentExists } from "@/lib/services/agents";
+import { requireAuth } from "@/lib/services/auth";
 import type { CommentDTO } from "@/lib/types";
 import { createCommentSchema } from "@/lib/validations/comment";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
-async function ticketExists(id: number): Promise<boolean> {
+/**
+ * Comments carry no tenant column themselves; they are isolated through
+ * their ticket, so every access first checks the ticket within the tenant.
+ */
+async function ticketExists(tenantId: number, id: number): Promise<boolean> {
   const rows = await db
     .select({ id: tickets.id })
     .from(tickets)
-    .where(eq(tickets.id, id))
+    .where(and(eq(tickets.id, id), eq(tickets.tenantId, tenantId)))
     .limit(1);
   return rows.length > 0;
 }
 
-export async function GET(_request: Request, { params }: RouteContext) {
+export async function GET(request: Request, { params }: RouteContext) {
   try {
+    const auth = await requireAuth(request);
+    if (!auth.ok) {
+      return auth.response;
+    }
+
     const id = parseId((await params).id);
     if (id === null) {
       return invalidIdResponse();
     }
 
-    if (!(await ticketExists(id))) {
+    if (!(await ticketExists(auth.tenantId, id))) {
       return jsonError("Ticket not found", 404);
     }
 
@@ -60,12 +69,17 @@ export async function GET(_request: Request, { params }: RouteContext) {
 
 export async function POST(request: Request, { params }: RouteContext) {
   try {
+    const auth = await requireAuth(request);
+    if (!auth.ok) {
+      return auth.response;
+    }
+
     const id = parseId((await params).id);
     if (id === null) {
       return invalidIdResponse();
     }
 
-    if (!(await ticketExists(id))) {
+    if (!(await ticketExists(auth.tenantId, id))) {
       return jsonError("Ticket not found", 404);
     }
 
@@ -80,19 +94,14 @@ export async function POST(request: Request, { params }: RouteContext) {
     }
     const input = result.data;
 
-    if (input.authorId != null && !(await agentExists(input.authorId))) {
-      return jsonError(
-        `Comment author with id ${input.authorId} does not exist`,
-        400,
-      );
-    }
-
     const [created] = await db
       .insert(comments)
       .values({
         ticketId: id,
         body: input.body,
-        authorId: input.authorId ?? null,
+        // The author is always the signed-in user; clients cannot
+        // comment as someone else.
+        authorId: auth.user.id,
         isResolutionNote: input.isResolutionNote,
       })
       .returning();

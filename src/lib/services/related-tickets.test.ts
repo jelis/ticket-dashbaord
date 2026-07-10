@@ -1,69 +1,96 @@
-import { describe, expect, it } from "vitest";
+import { vi, describe, expect, it, beforeEach } from "vitest";
 
-import {
-  CATEGORY_WEIGHT,
-  relatedScore,
-  TAG_WEIGHT,
-  tagOverlapRatio,
-} from "./related-scoring";
+const findFirstMock = vi.hoisted(() => vi.fn());
+const findManyMock = vi.hoisted(() => vi.fn());
 
-describe("tagOverlapRatio (Jaccard)", () => {
-  it("is 1 for identical tag sets", () => {
-    expect(tagOverlapRatio(["auth", "login"], ["auth", "login"])).toBe(1);
+vi.mock("@/db", () => ({
+  db: {
+    query: {
+      tickets: {
+        findFirst: findFirstMock,
+        findMany: findManyMock,
+      },
+    },
+  },
+}));
+
+const { findRelatedTickets } = await import("./related-tickets");
+
+describe("findRelatedTickets", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
   });
 
-  it("is 0 for disjoint tag sets", () => {
-    expect(tagOverlapRatio(["auth"], ["billing"])).toBe(0);
-  });
+  it("returns the top hybrid-scored tickets and skips the source ticket", async () => {
+    findFirstMock.mockResolvedValue({
+      id: 1,
+      title: "VPN login fails",
+      description: "Users cannot log in to VPN after the latest change",
+      category: "Network",
+      tags: [{ tag: "vpn" }, { tag: "auth" }],
+      comments: [{ id: 11, authorId: 7, body: "Related to PR-123", isResolutionNote: true, createdAt: new Date("2026-07-01T09:00:00.000Z") }],
+    });
 
-  it("computes |intersection| / |union| for partial overlap", () => {
-    // {auth, login} ∪ {auth, billing} = 3, intersection = 1
-    expect(tagOverlapRatio(["auth", "login"], ["auth", "billing"])).toBeCloseTo(
-      1 / 3,
-    );
-  });
+    findManyMock.mockResolvedValue([
+      {
+        id: 1,
+        title: "VPN login fails",
+        description: "Users cannot log in to VPN after the latest change",
+        status: "open",
+        priority: "high",
+        category: "Network",
+        createdAt: new Date("2026-07-01T10:00:00.000Z"),
+        tags: [{ tag: "vpn" }, { tag: "auth" }],
+        comments: [{ body: "Related to PR-123" }],
+      },
+      {
+        id: 2,
+        title: "VPN authentication failure",
+        description: "Login to the VPN breaks after auth changes",
+        status: "open",
+        priority: "high",
+        category: "Network",
+        createdAt: new Date("2026-07-02T10:00:00.000Z"),
+        tags: [{ tag: "vpn" }, { tag: "auth" }],
+        comments: [
+          { id: 21, authorId: 9, body: "Unrelated note", isResolutionNote: false, createdAt: new Date("2026-07-02T09:30:00.000Z") },
+          { id: 22, authorId: 12, body: "Resolved by restarting the VPN service", isResolutionNote: true, createdAt: new Date("2026-07-02T09:45:00.000Z") },
+          { id: 23, authorId: 12, body: "See PR-123", isResolutionNote: false, createdAt: new Date("2026-07-02T09:50:00.000Z") },
+        ],
+      },
+      {
+        id: 3,
+        title: "VPN login issue",
+        description: "Users cannot access VPN login",
+        status: "open",
+        priority: "medium",
+        category: "Network",
+        createdAt: new Date("2026-07-03T10:00:00.000Z"),
+        tags: [{ tag: "vpn" }],
+        comments: [{ id: 31, authorId: 14, body: "No resolution note", isResolutionNote: false, createdAt: new Date("2026-07-03T09:00:00.000Z") }],
+      },
+      {
+        id: 4,
+        title: "Printer jam in office",
+        description: "Printer issue unrelated to VPN",
+        status: "open",
+        priority: "low",
+        category: "Hardware Integration",
+        createdAt: new Date("2026-07-04T10:00:00.000Z"),
+        tags: [{ tag: "printer" }],
+        comments: [],
+      },
+    ]);
 
-  it("is 0 when both sets are empty", () => {
-    expect(tagOverlapRatio([], [])).toBe(0);
-  });
+    const results = await findRelatedTickets(9, 1, 2);
 
-  it("is 0 when only one set is empty", () => {
-    expect(tagOverlapRatio([], ["auth"])).toBe(0);
-    expect(tagOverlapRatio(["auth"], [])).toBe(0);
-  });
-
-  it("ignores duplicate tags", () => {
-    expect(tagOverlapRatio(["auth", "auth"], ["auth"])).toBe(1);
-  });
-});
-
-describe("relatedScore", () => {
-  it("weights same-category matches at 0.6 and tag overlap at 0.4", () => {
-    expect(CATEGORY_WEIGHT).toBe(0.6);
-    expect(TAG_WEIGHT).toBe(0.4);
-    expect(relatedScore(true, 0)).toBeCloseTo(0.6);
-    expect(relatedScore(false, 1)).toBeCloseTo(0.4);
-    expect(relatedScore(true, 1)).toBeCloseTo(1);
-    expect(relatedScore(true, 0.25)).toBeCloseTo(0.6 + 0.25 * 0.4);
-  });
-
-  it("is 0 when there is no similarity at all", () => {
-    expect(relatedScore(false, 0)).toBe(0);
-  });
-
-  it("ranks same-category tickets above cross-category tickets with weak tag overlap", () => {
-    const crossCategory = relatedScore(false, 0.3);
-    const sameCategory = relatedScore(true, 0.1);
-    expect(sameCategory).toBeGreaterThan(crossCategory);
-  });
-
-  it("orders candidates deterministically by combined score", () => {
-    const candidates = [
-      { id: 1, score: relatedScore(false, 0.0) },
-      { id: 2, score: relatedScore(true, 0.5) },
-      { id: 3, score: relatedScore(true, 1.0) },
-    ];
-    const ranked = [...candidates].sort((a, b) => b.score - a.score);
-    expect(ranked.map((candidate) => candidate.id)).toEqual([3, 2, 1]);
+    expect(results).not.toBeNull();
+    expect(results?.map((ticket) => ticket.id)).toEqual([2, 3]);
+    expect(results?.[0].score).toBeGreaterThan(results?.[1].score ?? 0);
+    expect(results?.[0].createdAt).toBe("2026-07-02T10:00:00.000Z");
+    expect(results?.[0].sameCategory).toBe(true);
+    expect(results?.[0].tagOverlapRatio).toBeGreaterThan(0);
+    expect(results?.[0].solution).toBe("Resolved by restarting the VPN service");
+    expect(results?.[0].solutionAuthorId).toBe(12);
   });
 });

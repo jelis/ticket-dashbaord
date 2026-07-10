@@ -40,7 +40,7 @@ export function Modal({ open, onClose, title, children, className }: ModalProps)
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-backdrop p-5 backdrop-blur-[6px]"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-backdrop p-3 backdrop-blur-[6px] sm:items-center sm:p-5"
       onClick={onClose}
     >
       <div
@@ -49,7 +49,7 @@ export function Modal({ open, onClose, title, children, className }: ModalProps)
         aria-label={title}
         onClick={(event) => event.stopPropagation()}
         className={cn(
-          "max-h-[88vh] w-full max-w-130 overflow-y-auto rounded-2xl border border-border bg-popover p-6 shadow-[0_20px_60px_rgba(0,0,0,0.35)]",
+          "max-h-[88vh] w-full max-w-130 animate-[sheet-in_220ms_cubic-bezier(0.16,1,0.3,1)_both] overflow-y-auto rounded-t-3xl border border-border bg-popover p-6 shadow-[0_20px_60px_rgba(0,0,0,0.35)] sm:rounded-2xl",
           className,
         )}
       >

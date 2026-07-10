@@ -11,12 +11,25 @@ export const STATUS_TRANSITIONS: Record<TicketStatus, readonly TicketStatus[]> =
   closed: [],
 };
 
-export function getValidNextStatuses(current: TicketStatus): readonly TicketStatus[] {
-  return STATUS_TRANSITIONS[current];
+export function getValidNextStatuses(
+  current: TicketStatus,
+  assigneeId: number | null | undefined = undefined,
+): readonly TicketStatus[] {
+  const nextStatuses = STATUS_TRANSITIONS[current];
+
+  if (current === "open" && assigneeId === null) {
+    return nextStatuses.filter((status) => status !== "in_progress");
+  }
+
+  return nextStatuses;
 }
 
-export function isValidTransition(from: TicketStatus, to: TicketStatus): boolean {
-  return STATUS_TRANSITIONS[from].includes(to);
+export function isValidTransition(
+  from: TicketStatus,
+  to: TicketStatus,
+  assigneeId: number | null | undefined = undefined,
+): boolean {
+  return getValidNextStatuses(from, assigneeId).includes(to);
 }
 
 export type StatusChangeCheck =
@@ -32,6 +45,7 @@ export function checkStatusChange(
   from: TicketStatus,
   to: TicketStatus,
   resolutionNoteCount: number,
+  assigneeId: number | null | undefined = undefined,
 ): StatusChangeCheck {
   if (from === to) {
     return {
@@ -40,10 +54,12 @@ export function checkStatusChange(
     };
   }
 
-  if (!isValidTransition(from, to)) {
+  if (!isValidTransition(from, to, assigneeId)) {
     const next = STATUS_TRANSITIONS[from];
     const hint =
-      next.length > 0
+      from === "open" && assigneeId === null
+        ? `Assign the ticket before moving it to "${STATUS_LABELS[to]}".`
+        : next.length > 0
         ? `From "${STATUS_LABELS[from]}" a ticket can only move to "${next
             .map((status) => STATUS_LABELS[status])
             .join('", "')}".`

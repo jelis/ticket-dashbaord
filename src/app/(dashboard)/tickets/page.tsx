@@ -1,40 +1,89 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { ChevronDown, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 
+import { useAuth } from "@/components/auth-provider";
 import { NewTicketDialog } from "@/components/new-ticket-dialog";
 import { STATUS_DOT_CLASSES } from "@/components/status-badge";
 import { TicketCard, ticketCode } from "@/components/ticket-card";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Dropdown,
+  FilterChip,
+  QueryErrorAlert,
+  SearchField,
+  UiButton,
+  type DropdownGroup,
+} from "@/components/uikit";
+import { useAgents } from "@/hooks/use-agents";
 import { useMoveTicketStatus, useTickets } from "@/hooks/use-tickets";
 import {
+  CATEGORY_COLORS,
+  CATEGORY_LABELS,
+  TICKET_CATEGORIES,
   PRIORITY_LABELS,
   STATUS_LABELS,
   TICKET_PRIORITIES,
   TICKET_STATUSES,
+  type TicketCategory,
   type TicketPriority,
   type TicketStatus,
 } from "@/lib/constants";
+import { compareQueueTickets } from "@/lib/ticket-sort";
 import { cn } from "@/lib/utils";
 
+type TicketAssigneeFilter =
+  | "queue"
+  | "all"
+  | "mine"
+  | "unassigned"
+  | `agent:${number}`;
+
 export default function TicketsPage() {
+  const { canCreateTicket, user } = useAuth();
+  const [statusFilter, setStatusFilter] = useState<TicketStatus | "all">(
+    "all",
+  );
   const [priorityFilter, setPriorityFilter] = useState<TicketPriority | "all">(
+    "all",
+  );
+  const [categoryFilter, setCategoryFilter] = useState<TicketCategory | "all">(
     "all",
   );
   const [search, setSearch] = useState("");
   const [showNewTicket, setShowNewTicket] = useState(false);
+  const [assigneeFilter, setAssigneeFilter] = useState<TicketAssigneeFilter>(
+    user?.role === "agent" ? "queue" : "all",
+  );
 
   const { data: tickets, isPending, isError, error, refetch } = useTickets(
-    priorityFilter === "all" ? {} : { priority: priorityFilter },
+    {
+      ...(statusFilter === "all" ? {} : { status: statusFilter }),
+      ...(priorityFilter === "all" ? {} : { priority: priorityFilter }),
+      ...(categoryFilter === "all" ? {} : { category: categoryFilter }),
+    },
   );
+  const { data: agents } = useAgents();
   const moveTicketStatus = useMoveTicketStatus();
   const [draggedTicketId, setDraggedTicketId] = useState<number | null>(null);
   const [activeDropStatus, setActiveDropStatus] =
     useState<TicketStatus | null>(null);
+  const [collapsedStatuses, setCollapsedStatuses] = useState<
+    Record<TicketStatus, boolean>
+  >({
+    open: true,
+    in_progress: true,
+    resolved: true,
+    closed: true,
+  });
+
+  const peopleOptions = useMemo(() => {
+    const currentUserId = user?.id ?? null;
+    return (agents ?? [])
+      .filter((agent) => agent.id !== currentUserId)
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [agents, user?.id]);
 
   const ticketsByStatus = useMemo(() => {
     const grouped: Record<TicketStatus, NonNullable<typeof tickets>> = {
@@ -50,6 +99,34 @@ export default function TicketsPage() {
 
     const query = search.trim().toLowerCase();
     tickets.forEach((ticket) => {
+      const matchesAssignee = (() => {
+        if (assigneeFilter === "all") {
+          return true;
+        }
+
+        if (!user) {
+          return true;
+        }
+
+        if (assigneeFilter === "queue") {
+          return ticket.assigneeId === null || ticket.assigneeId === user.id;
+        }
+
+        if (assigneeFilter === "mine") {
+          return ticket.assigneeId === user.id;
+        }
+
+        if (assigneeFilter === "unassigned") {
+          return ticket.assigneeId === null;
+        }
+
+        return ticket.assigneeId === Number(assigneeFilter.split(":")[1]);
+      })();
+
+      if (!matchesAssignee) {
+        return;
+      }
+
       if (
         query &&
         !ticket.title.toLowerCase().includes(query) &&
@@ -62,8 +139,16 @@ export default function TicketsPage() {
       }
     });
 
+    if (assigneeFilter === "queue" && user) {
+      (Object.keys(grouped) as TicketStatus[]).forEach((status) => {
+        grouped[status].sort((left, right) =>
+          compareQueueTickets(left, right, user.id),
+        );
+      });
+    }
+
     return grouped;
-  }, [tickets, search]);
+  }, [tickets, search, assigneeFilter, user]);
 
   function handleDragStart(ticketId: number) {
     setDraggedTicketId(ticketId);
@@ -89,63 +174,138 @@ export default function TicketsPage() {
     handleDragEnd();
   }
 
+  function toggleMobileStatus(status: TicketStatus) {
+    setCollapsedStatuses((current) => ({
+      ...current,
+      [status]: !current[status],
+    }));
+  }
+
   return (
     <div className="space-y-5.5">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-[21px] font-semibold tracking-tight">Tickets</h1>
-        <Button
-          onClick={() => setShowNewTicket(true)}
-          className="h-9.5 gap-1.5 bg-violet-600 px-4 text-sm text-white hover:bg-violet-500"
-        >
-          <Plus className="size-4" aria-hidden />
-          New Ticket
-        </Button>
+        {canCreateTicket && (
+          <UiButton
+            onClick={() => setShowNewTicket(true)}
+            className="w-full sm:w-auto"
+          >
+            <Plus className="size-4" aria-hidden />
+            New Ticket
+          </UiButton>
+        )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2.5">
-        <select
-          value={priorityFilter}
-          onChange={(event) =>
-            setPriorityFilter(event.target.value as TicketPriority | "all")
+      <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+        <Dropdown
+          value={statusFilter}
+          onValueChange={(value) =>
+            setStatusFilter(value as TicketStatus | "all")
           }
-          aria-label="Filter by priority"
-          className="h-9 rounded-lg border border-input bg-card px-2.5 text-[13px] text-foreground outline-none focus-visible:border-ring"
-        >
-          <option value="all">All</option>
-          {[...TICKET_PRIORITIES].reverse().map((priority) => (
-            <option key={priority} value={priority}>
-              {PRIORITY_LABELS[priority]}
-            </option>
-          ))}
-        </select>
+          ariaLabel="Filter by status"
+          placeholder="All statuses"
+          options={[
+            { value: "all", label: "All" },
+            ...TICKET_STATUSES.map((status) => ({
+              value: status,
+              label: STATUS_LABELS[status],
+            })),
+          ]}
+        />
 
-        <Input
+        <Dropdown
+          value={priorityFilter}
+          onValueChange={(value) =>
+            setPriorityFilter(value as TicketPriority | "all")
+          }
+          ariaLabel="Filter by priority"
+          placeholder="All"
+          options={[
+            { value: "all", label: "All" },
+            ...[...TICKET_PRIORITIES].reverse().map((priority) => ({
+              value: priority,
+              label: PRIORITY_LABELS[priority],
+            })),
+          ]}
+        />
+
+        <Dropdown
+          value={assigneeFilter}
+          onValueChange={(value) =>
+            setAssigneeFilter(value as TicketAssigneeFilter)
+          }
+          ariaLabel="Filter by assignee"
+          placeholder="All tickets"
+          options={
+            [
+              {
+                label: "Quick filters",
+                options: [
+                  { value: "queue", label: "My tickets + unassigned" },
+                  { value: "all", label: "All tickets" },
+                  { value: "mine", label: "My tickets" },
+                  { value: "unassigned", label: "Unassigned" },
+                ],
+              },
+              {
+                label: "People",
+                options: peopleOptions.map((agent) => ({
+                  value: `agent:${agent.id}`,
+                  label: agent.name,
+                })),
+              },
+            ] satisfies DropdownGroup[]
+          }
+        />
+
+        <SearchField
           type="text"
           placeholder="Search tickets..."
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          className="h-9 max-w-80 min-w-45 flex-1 bg-card text-[13px]"
+          containerClassName="w-full sm:col-span-2 xl:col-span-1"
+          className="h-9 bg-card text-[13px]"
         />
       </div>
 
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+        <span className="text-[12px] font-medium text-muted-foreground">
+          Category
+        </span>
+        <div className="flex flex-wrap gap-2">
+          <FilterChip
+            active={categoryFilter === "all"}
+            onClick={() => setCategoryFilter("all")}
+          >
+            All categories
+          </FilterChip>
+          {TICKET_CATEGORIES.map((category) => (
+            <FilterChip
+              key={category}
+              active={categoryFilter === category}
+              onClick={() => setCategoryFilter(category)}
+              colorClassName={CATEGORY_COLORS[category]}
+            >
+              {CATEGORY_LABELS[category]}
+            </FilterChip>
+          ))}
+        </div>
+      </div>
+
       {isError && (
-        <Alert variant="destructive">
-          <AlertTitle>Failed to load tickets</AlertTitle>
-          <AlertDescription className="flex items-center gap-3">
-            {error.message}
-            <Button size="sm" variant="outline" onClick={() => refetch()}>
-              Retry
-            </Button>
-          </AlertDescription>
-        </Alert>
+        <QueryErrorAlert
+          title="Failed to load tickets"
+          message={error.message}
+          onRetry={() => refetch()}
+        />
       )}
 
       {isPending ? (
-        <div className="flex items-start gap-3.5 overflow-x-auto pb-2">
+        <div className="grid grid-cols-1 gap-3.5 lg:flex lg:items-start lg:flex-nowrap lg:overflow-x-auto lg:pb-2">
           {TICKET_STATUSES.map((status) => (
             <div
               key={status}
-              className="min-w-65 flex-1 rounded-[14px] border border-border bg-surface p-3 md:max-w-80"
+              className="rounded-[14px] border border-border bg-surface p-3 lg:min-w-65 lg:flex-1 lg:max-w-80"
             >
               <Skeleton className="h-5 w-24" />
               <div className="mt-3 space-y-2">
@@ -156,7 +316,7 @@ export default function TicketsPage() {
           ))}
         </div>
       ) : (
-        <div className="flex items-start gap-3.5 overflow-x-auto pb-2">
+        <div className="grid grid-cols-1 gap-3.5 lg:flex lg:items-start lg:flex-nowrap lg:overflow-x-auto lg:pb-2">
           {TICKET_STATUSES.map((status) => {
             const columnTickets = ticketsByStatus[status];
             return (
@@ -164,7 +324,7 @@ export default function TicketsPage() {
                 key={status}
                 aria-label={STATUS_LABELS[status]}
                 className={cn(
-                  "min-w-65 flex-1 rounded-[14px] border border-border bg-surface p-3 transition-colors md:max-w-80",
+                  "overflow-hidden rounded-[14px] border border-border bg-surface p-3 transition-colors lg:min-w-65 lg:flex-1 lg:max-w-80",
                   activeDropStatus === status &&
                     "border-violet-500/60 bg-violet-500/10",
                 )}
@@ -182,7 +342,12 @@ export default function TicketsPage() {
                   handleDrop(status);
                 }}
               >
-                <div className="flex items-center gap-2 px-1 pt-1 pb-3">
+                <button
+                  type="button"
+                  className="flex w-full items-center gap-2 px-0 py-2 text-left lg:cursor-default"
+                  onClick={() => toggleMobileStatus(status)}
+                  aria-expanded={!collapsedStatuses[status]}
+                >
                   <span
                     className={cn(
                       "size-1.75 rounded-full",
@@ -196,9 +361,21 @@ export default function TicketsPage() {
                   <span className="ml-auto rounded-full bg-muted px-2 py-px text-[11px] font-medium text-faint">
                     {columnTickets.length}
                   </span>
-                </div>
+                  <ChevronDown
+                    className={cn(
+                      "size-3.5 text-faint transition-transform lg:hidden",
+                      collapsedStatuses[status] ? "rotate-0" : "rotate-180",
+                    )}
+                    aria-hidden
+                  />
+                </button>
 
-                <div className="flex flex-col gap-2">
+                <div
+                  className={cn(
+                    "flex flex-col gap-2 pt-3 lg:pt-0",
+                    collapsedStatuses[status] && "hidden lg:flex",
+                  )}
+                >
                   {columnTickets.map((ticket) => (
                     <TicketCard
                       key={ticket.id}

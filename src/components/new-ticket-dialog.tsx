@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { Textarea } from "@/components/ui/textarea";
+import { TagInput } from "@/components/tag-input";
 import { useAgents } from "@/hooks/use-agents";
 import { useCreateTicket } from "@/hooks/use-tickets";
 import {
@@ -44,7 +45,7 @@ type NewTicketValues = z.infer<typeof newTicketSchema>;
 const FIELD_LABEL_CLASS =
   "mb-1.5 block text-xs font-medium text-subtle";
 const SELECT_CLASS =
-  "h-9 w-full rounded-lg border border-input bg-card px-2.5 text-[13.5px] text-foreground outline-none focus-visible:border-ring";
+  "h-9 w-full rounded-lg border border-input bg-card pl-2.5 pr-10 text-[13.5px] text-foreground outline-none focus-visible:border-ring";
 
 interface NewTicketDialogProps {
   open: boolean;
@@ -64,7 +65,7 @@ export function NewTicketDialog({ open, onClose }: NewTicketDialogProps) {
       title: "",
       description: "",
       priority: "medium",
-      category: "technical",
+      category: "Software Bug",
       requesterId: "",
       assigneeId: UNASSIGNED,
     },
@@ -87,14 +88,6 @@ export function NewTicketDialog({ open, onClose }: NewTicketDialogProps) {
     }
     reset();
     onClose();
-  }
-
-  function addTag() {
-    const value = tagsInput.trim().toLowerCase();
-    if (value && !tags.includes(value) && tags.length < 10) {
-      setTags((current) => [...current, value]);
-    }
-    setTagsInput("");
   }
 
   function handleSubmit(values: NewTicketValues) {
@@ -172,12 +165,13 @@ export function NewTicketDialog({ open, onClose }: NewTicketDialogProps) {
           <span className={FIELD_LABEL_CLASS}>Priority</span>
           <div className="flex gap-1.5 rounded-[9px] border border-input bg-secondary p-0.75">
             {TICKET_PRIORITIES.map((option) => (
-              <button
+              <Button
                 key={option}
                 type="button"
                 disabled={createTicket.isPending}
                 onClick={() => form.setValue("priority", option)}
                 aria-pressed={priority === option}
+                variant="ghost"
                 className={cn(
                   "flex-1 rounded-[7px] px-2 py-1.75 text-xs font-medium transition-colors",
                   priority === option
@@ -186,7 +180,7 @@ export function NewTicketDialog({ open, onClose }: NewTicketDialogProps) {
                 )}
               >
                 {PRIORITY_LABELS[option]}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -254,14 +248,15 @@ export function NewTicketDialog({ open, onClose }: NewTicketDialogProps) {
           {agentsQuery.isError && (
             <p className="mt-1.25 flex items-center gap-2 text-xs text-destructive">
               Could not load agents — the requester list is empty.
-              <button
+              <Button
                 type="button"
                 onClick={() => agentsQuery.refetch()}
                 disabled={agentsQuery.isFetching}
-                className="underline underline-offset-2 transition-colors hover:text-foreground disabled:opacity-50"
+                variant="link"
+                className="px-0 text-xs text-inherit"
               >
                 Try again
-              </button>
+              </Button>
             </p>
           )}
           {errors.requesterId && (
@@ -275,46 +270,15 @@ export function NewTicketDialog({ open, onClose }: NewTicketDialogProps) {
           <label htmlFor="new-ticket-tags" className={FIELD_LABEL_CLASS}>
             Tags
           </label>
-          <Input
+          <TagInput
             id="new-ticket-tags"
-            value={tagsInput}
-            onChange={(event) => setTagsInput(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                addTag();
-              }
-            }}
-            placeholder="Type a tag and press Enter"
-            disabled={createTicket.isPending || tags.length >= 10}
+            tags={tags}
+            inputValue={tagsInput}
+            onInputValueChange={setTagsInput}
+            onTagsChange={setTags}
+            disabled={createTicket.isPending}
+            maxTags={10}
           />
-          {tags.length >= 10 && (
-            <p className="mt-1.25 text-[11px] text-faint">
-              Maximum of 10 tags reached.
-            </p>
-          )}
-          {tags.length > 0 && (
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {tags.map((tag) => (
-                <span
-                  key={tag}
-                  className="inline-flex items-center gap-1.25 rounded-full border border-input bg-card py-0.75 pr-1.5 pl-2.5 text-[11.5px] text-subtle"
-                >
-                  {tag}
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setTags((current) => current.filter((t) => t !== tag))
-                    }
-                    aria-label={`Remove tag ${tag}`}
-                    className="p-0.5 text-xs leading-none text-faint hover:text-foreground"
-                  >
-                    ×
-                  </button>
-                </span>
-              ))}
-            </div>
-          )}
         </div>
 
         <div className="mt-2 flex justify-end gap-2.5">

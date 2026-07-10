@@ -4,16 +4,11 @@ import { describe, expect, it, vi } from "vitest";
 
 import { CommentForm } from "./comment-form";
 
-const agents = [
-  { id: 1, name: "Ava Martinez", email: "ava@supportdesk.dev" },
-  { id: 2, name: "Ben Okafor", email: "ben@supportdesk.dev" },
-];
-
 describe("CommentForm", () => {
   it("blocks submission and shows an inline error when the comment is empty", async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();
-    render(<CommentForm agents={agents} onSubmit={onSubmit} />);
+    render(<CommentForm onSubmit={onSubmit} />);
 
     await user.click(screen.getByRole("button", { name: /add comment/i }));
 
@@ -26,7 +21,7 @@ describe("CommentForm", () => {
   it("blocks whitespace-only comments", async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();
-    render(<CommentForm agents={agents} onSubmit={onSubmit} />);
+    render(<CommentForm onSubmit={onSubmit} />);
 
     await user.type(screen.getByLabelText(/comment/i, { selector: "textarea" }), "   ");
     await user.click(screen.getByRole("button", { name: /add comment/i }));
@@ -37,10 +32,10 @@ describe("CommentForm", () => {
     ).toBeInTheDocument();
   });
 
-  it("submits a valid comment without an author as anonymous", async () => {
+  it("submits a valid comment", async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();
-    render(<CommentForm agents={agents} onSubmit={onSubmit} />);
+    render(<CommentForm onSubmit={onSubmit} />);
 
     await user.type(
       screen.getByLabelText(/comment/i, { selector: "textarea" }),
@@ -50,7 +45,6 @@ describe("CommentForm", () => {
 
     expect(onSubmit).toHaveBeenCalledExactlyOnceWith({
       body: "The fix has been deployed.",
-      authorId: null,
       isResolutionNote: false,
     });
   });
@@ -58,7 +52,7 @@ describe("CommentForm", () => {
   it("marks a comment as a resolution note when checked", async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();
-    render(<CommentForm agents={agents} onSubmit={onSubmit} />);
+    render(<CommentForm onSubmit={onSubmit} />);
 
     await user.type(
       screen.getByLabelText(/comment/i, { selector: "textarea" }),
@@ -69,13 +63,12 @@ describe("CommentForm", () => {
 
     expect(onSubmit).toHaveBeenCalledExactlyOnceWith({
       body: "The root cause was fixed in production.",
-      authorId: null,
       isResolutionNote: true,
     });
   });
 
   it("disables the submit button while the mutation is pending", () => {
-    render(<CommentForm agents={agents} onSubmit={() => {}} isPending />);
+    render(<CommentForm onSubmit={() => {}} isPending />);
     expect(
       screen.getByRole("button", { name: /add comment/i }),
     ).toBeDisabled();

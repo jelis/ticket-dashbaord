@@ -21,7 +21,7 @@ services:
       retries: 10
 
   # One-shot job: applies Drizzle migrations, then seeds demo data
-  # (the seed script is a no-op if data already exists).
+  # (the seed script wipes existing rows and reseeds the fixtures).
   migrate:
     build:
       context: .

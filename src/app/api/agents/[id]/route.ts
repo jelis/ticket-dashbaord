@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 
 import { db } from "@/db";
@@ -15,19 +15,25 @@ import {
   validationError,
 } from "@/lib/api-utils";
 import { serializeAgent } from "@/lib/services/agents";
+import { requireAuth } from "@/lib/services/auth";
 import { updateAgentSchema } from "@/lib/validations/agent";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
-export async function GET(_request: Request, { params }: RouteContext) {
+export async function GET(request: Request, { params }: RouteContext) {
   try {
+    const auth = await requireAuth(request);
+    if (!auth.ok) {
+      return auth.response;
+    }
+
     const id = parseId((await params).id);
     if (id === null) {
       return invalidIdResponse();
     }
 
     const agent = await db.query.agents.findFirst({
-      where: eq(agents.id, id),
+      where: and(eq(agents.id, id), eq(agents.tenantId, auth.tenantId)),
     });
     if (!agent) {
       return jsonError("Agent not found", 404);
@@ -41,6 +47,11 @@ export async function GET(_request: Request, { params }: RouteContext) {
 
 export async function PUT(request: Request, { params }: RouteContext) {
   try {
+    const auth = await requireAuth(request, { manage: true });
+    if (!auth.ok) {
+      return auth.response;
+    }
+
     const id = parseId((await params).id);
     if (id === null) {
       return invalidIdResponse();
@@ -59,7 +70,7 @@ export async function PUT(request: Request, { params }: RouteContext) {
     const [updated] = await db
       .update(agents)
       .set({ ...result.data, updatedAt: new Date() })
-      .where(eq(agents.id, id))
+      .where(and(eq(agents.id, id), eq(agents.tenantId, auth.tenantId)))
       .returning();
 
     if (!updated) {
@@ -75,8 +86,13 @@ export async function PUT(request: Request, { params }: RouteContext) {
   }
 }
 
-export async function DELETE(_request: Request, { params }: RouteContext) {
+export async function DELETE(request: Request, { params }: RouteContext) {
   try {
+    const auth = await requireAuth(request, { manage: true });
+    if (!auth.ok) {
+      return auth.response;
+    }
+
     const id = parseId((await params).id);
     if (id === null) {
       return invalidIdResponse();
@@ -84,7 +100,7 @@ export async function DELETE(_request: Request, { params }: RouteContext) {
 
     const deleted = await db
       .delete(agents)
-      .where(eq(agents.id, id))
+      .where(and(eq(agents.id, id), eq(agents.tenantId, auth.tenantId)))
       .returning({ id: agents.id });
 
     if (deleted.length === 0) {

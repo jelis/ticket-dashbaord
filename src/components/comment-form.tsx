@@ -14,15 +14,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import type { AgentSummary } from "@/lib/types";
 import type { CreateCommentInput } from "@/lib/validations/comment";
 
 const commentFormSchema = z.object({
@@ -31,38 +23,29 @@ const commentFormSchema = z.object({
     .trim()
     .min(1, "Comment cannot be empty")
     .max(5000, "Comment must be 5000 characters or fewer"),
-  authorId: z.string(),
   isResolutionNote: z.boolean(),
 });
 
 type CommentFormValues = z.infer<typeof commentFormSchema>;
 
-const NO_AUTHOR = "none";
-
 interface CommentFormProps {
-  agents: AgentSummary[];
   onSubmit: (input: CreateCommentInput) => void;
   isPending?: boolean;
 }
 
-export function CommentForm({
-  agents,
-  onSubmit,
-  isPending = false,
-}: CommentFormProps) {
+/** Comments are always authored by the signed-in user (set server-side). */
+export function CommentForm({ onSubmit, isPending = false }: CommentFormProps) {
   const form = useForm<CommentFormValues>({
     resolver: zodResolver(commentFormSchema),
-    defaultValues: { body: "", authorId: NO_AUTHOR, isResolutionNote: false },
+    defaultValues: { body: "", isResolutionNote: false },
   });
 
   function handleSubmit(values: CommentFormValues) {
     onSubmit({
       body: values.body,
-      authorId:
-        values.authorId === NO_AUTHOR ? null : Number(values.authorId),
       isResolutionNote: values.isResolutionNote,
     });
-    form.reset({ body: "", authorId: values.authorId, isResolutionNote: false });
+    form.reset({ body: "", isResolutionNote: false });
   }
 
   return (
@@ -92,61 +75,26 @@ export function CommentForm({
           )}
         />
         <div className="flex items-center justify-between gap-4">
-          <div className="flex items-end gap-3">
-            <FormField
-              control={form.control}
-              name="isResolutionNote"
-              render={({ field }) => (
-                <FormItem className="flex items-center gap-2 space-y-0 rounded-[10px] border border-border bg-card px-3 py-2.25">
-                  <FormControl>
-                    <input
-                      type="checkbox"
-                      checked={field.value}
-                      onChange={field.onChange}
-                      disabled={isPending}
-                      className="size-4 rounded border-border text-violet-600 focus:ring-violet-600"
-                    />
-                  </FormControl>
-                  <FormLabel className="cursor-pointer text-[12.5px] font-medium text-subtle">
-                    Mark as resolution note
-                  </FormLabel>
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name="authorId"
-              render={({ field }) => (
-                <FormItem className="w-48">
-                  <FormLabel className="sr-only">Comment as</FormLabel>
-                  <Select
-                    value={field.value}
-                    onValueChange={field.onChange}
+          <FormField
+            control={form.control}
+            name="isResolutionNote"
+            render={({ field }) => (
+              <FormItem className="flex items-center gap-2 space-y-0 rounded-[10px] border border-border bg-card px-3 py-2.25">
+                <FormControl>
+                  <input
+                    type="checkbox"
+                    checked={field.value}
+                    onChange={field.onChange}
                     disabled={isPending}
-                  >
-                    <FormControl>
-                      <SelectTrigger
-                        className="w-full bg-card text-[12.5px]"
-                        aria-label="Comment as"
-                      >
-                        <SelectValue placeholder="Comment as" />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      <SelectItem value={NO_AUTHOR}>Anonymous</SelectItem>
-                      {agents.map((agent) => (
-                        <SelectItem key={agent.id} value={String(agent.id)}>
-                          {agent.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </div>
+                    className="size-4 rounded border-border text-violet-600 focus:ring-violet-600"
+                  />
+                </FormControl>
+                <FormLabel className="cursor-pointer text-[12.5px] font-medium text-subtle">
+                  Mark as resolution note
+                </FormLabel>
+              </FormItem>
+            )}
+          />
           <Button
             type="submit"
             aria-label="Add comment"

@@ -9,25 +9,47 @@ import {
   serial,
   text,
   timestamp,
+  unique,
 } from "drizzle-orm/pg-core";
 
-import { TICKET_PRIORITIES, TICKET_STATUSES } from "@/lib/constants";
+import { TICKET_PRIORITIES, TICKET_STATUSES, TICKET_CATEGORIES } from "@/lib/constants";
+import { AGENT_ROLES } from "@/lib/roles";
 
 export const ticketStatusEnum = pgEnum("ticket_status", TICKET_STATUSES);
 export const ticketPriorityEnum = pgEnum("ticket_priority", TICKET_PRIORITIES);
+export const ticketCategoryEnum = pgEnum("ticket_category", TICKET_CATEGORIES);
+export const agentRoleEnum = pgEnum("agent_role", AGENT_ROLES);
 
-export const agents = pgTable("agents", {
+export const tenants = pgTable("tenants", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
-  email: text("email").notNull().unique(),
-  createdAt: timestamp("created_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true })
-    .notNull()
-    .defaultNow()
-    .$onUpdate(() => new Date()),
 });
+
+export const agents = pgTable(
+  "agents",
+  {
+    id: serial("id").primaryKey(),
+    name: text("name").notNull(),
+    email: text("email").notNull(),
+    role: agentRoleEnum("role").notNull().default("agent"),
+    // Null only for super admins, who belong to the platform, not a tenant.
+    tenantId: integer("tenant_id").references(() => tenants.id, {
+      onDelete: "cascade",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    index("agents_tenant_id_idx").on(table.tenantId),
+    // Emails only need to be unique inside one organisation.
+    unique("agents_tenant_id_email_unique").on(table.tenantId, table.email),
+  ],
+);
 
 export const tickets = pgTable(
   "tickets",
@@ -37,7 +59,10 @@ export const tickets = pgTable(
     description: text("description").notNull(),
     status: ticketStatusEnum("status").notNull().default("open"),
     priority: ticketPriorityEnum("priority").notNull().default("medium"),
-    category: text("category").notNull(),
+    category: ticketCategoryEnum("category").notNull(),
+    tenantId: integer("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
     requesterId: integer("requester_id")
       .notNull()
       .references(() => agents.id, { onDelete: "restrict" }),
@@ -56,6 +81,7 @@ export const tickets = pgTable(
     index("tickets_status_idx").on(table.status),
     index("tickets_priority_idx").on(table.priority),
     index("tickets_assignee_id_idx").on(table.assigneeId),
+    index("tickets_tenant_id_idx").on(table.tenantId),
   ],
 );
 
@@ -92,13 +118,26 @@ export const ticketTags = pgTable(
   ],
 );
 
-export const agentsRelations = relations(agents, ({ many }) => ({
+export const agentsRelations = relations(agents, ({ one, many }) => ({
+  tenant: one(tenants, {
+    fields: [agents.tenantId],
+    references: [tenants.id],
+  }),
   assignedTickets: many(tickets, { relationName: "assignee" }),
   requestedTickets: many(tickets, { relationName: "requester" }),
   comments: many(comments),
 }));
 
+export const tenantsRelations = relations(tenants, ({ many }) => ({
+  agents: many(agents),
+  tickets: many(tickets),
+}));
+
 export const ticketsRelations = relations(tickets, ({ one, many }) => ({
+  tenant: one(tenants, {
+    fields: [tickets.tenantId],
+    references: [tenants.id],
+  }),
   requester: one(agents, {
     fields: [tickets.requesterId],
     references: [agents.id],
@@ -133,6 +172,8 @@ export const ticketTagsRelations = relations(ticketTags, ({ one }) => ({
 
 export type Agent = typeof agents.$inferSelect;
 export type NewAgent = typeof agents.$inferInsert;
+export type Tenant = typeof tenants.$inferSelect;
+export type NewTenant = typeof tenants.$inferInsert;
 export type Ticket = typeof tickets.$inferSelect;
 export type NewTicket = typeof tickets.$inferInsert;
 export type Comment = typeof comments.$inferSelect;
