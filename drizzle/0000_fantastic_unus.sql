@@ -15,6 +15,7 @@ CREATE TABLE "comments" (
 	"ticket_id" integer NOT NULL,
 	"author_id" integer,
 	"body" text NOT NULL,
+	"is_resolution_note" boolean DEFAULT false NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint

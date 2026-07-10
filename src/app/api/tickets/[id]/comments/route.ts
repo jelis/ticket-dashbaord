@@ -47,6 +47,7 @@ export async function GET(_request: Request, { params }: RouteContext) {
       id: row.id,
       ticketId: row.ticketId,
       body: row.body,
+      isResolutionNote: row.isResolutionNote,
       createdAt: row.createdAt.toISOString(),
       author: row.author,
     }));
@@ -92,6 +93,7 @@ export async function POST(request: Request, { params }: RouteContext) {
         ticketId: id,
         body: input.body,
         authorId: input.authorId ?? null,
+        isResolutionNote: input.isResolutionNote,
       })
       .returning();
 
@@ -104,6 +106,7 @@ export async function POST(request: Request, { params }: RouteContext) {
       id: created.id,
       ticketId: created.ticketId,
       body: created.body,
+      isResolutionNote: created.isResolutionNote,
       createdAt: created.createdAt.toISOString(),
       author: withAuthor?.author ?? null,
     };

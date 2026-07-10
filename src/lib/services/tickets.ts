@@ -87,6 +87,7 @@ export async function getTicketDetail(
     id: comment.id,
     ticketId: comment.ticketId,
     body: comment.body,
+    isResolutionNote: comment.isResolutionNote,
     createdAt: comment.createdAt.toISOString(),
     author: comment.author,
   }));

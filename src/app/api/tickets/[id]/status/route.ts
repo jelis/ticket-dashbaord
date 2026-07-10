@@ -38,7 +38,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     const ticket = await db.query.tickets.findFirst({
       where: eq(tickets.id, id),
       columns: { id: true, status: true },
-      with: { comments: { columns: { id: true } } },
+      with: { comments: { columns: { id: true, isResolutionNote: true } } },
     });
     if (!ticket) {
       return jsonError("Ticket not found", 404);
@@ -47,7 +47,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     const check = checkStatusChange(
       ticket.status,
       targetStatus,
-      ticket.comments.length,
+      ticket.comments.filter((comment) => comment.isResolutionNote).length,
     );
     if (!check.allowed) {
       return jsonError(check.reason, 400);

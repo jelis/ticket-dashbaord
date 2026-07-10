@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { api, type ApiError, type TicketFilters } from "@/lib/api-client";
 import type { TicketStatus } from "@/lib/constants";
 import { STATUS_LABELS } from "@/lib/constants";
-import type { TicketDetailDTO } from "@/lib/types";
+import type { TicketDetailDTO, TicketListItemDTO } from "@/lib/types";
 import type { CreateCommentInput } from "@/lib/validations/comment";
 import type {
   CreateTicketInput,
@@ -83,6 +83,53 @@ export function useUpdateTicketStatus(id: number) {
     onError: (error: ApiError, _status, context) => {
       if (context?.previous) {
         queryClient.setQueryData(ticketKeys.detail(id), context.previous);
+      }
+      toast.error(error.message);
+    },
+    onSuccess: (ticket) => {
+      toast.success(`Status changed to "${STATUS_LABELS[ticket.status]}"`);
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ticketKeys.all });
+    },
+  });
+}
+
+export function useMoveTicketStatus() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, status }: { id: number; status: TicketStatus }) =>
+      api.tickets.updateStatus(id, status),
+    onMutate: async ({ id, status }) => {
+      await queryClient.cancelQueries({ queryKey: ticketKeys.all });
+
+      const previousLists = queryClient.getQueriesData<TicketListItemDTO[]>({
+        queryKey: ticketKeys.lists(),
+      });
+      const previousDetail = queryClient.getQueryData<TicketDetailDTO>(
+        ticketKeys.detail(id),
+      );
+
+      queryClient.setQueriesData<TicketListItemDTO[]>(
+        { queryKey: ticketKeys.lists() },
+        (current) =>
+          current?.map((ticket) =>
+            ticket.id === id ? { ...ticket, status } : ticket,
+          ),
+      );
+      queryClient.setQueryData<TicketDetailDTO>(ticketKeys.detail(id), (current) =>
+        current ? { ...current, status } : current,
+      );
+
+      return { previousLists, previousDetail };
+    },
+    onError: (error: ApiError, _input, context) => {
+      context?.previousLists.forEach(([queryKey, data]) => {
+        queryClient.setQueryData(queryKey, data);
+      });
+      if (context?.previousDetail) {
+        queryClient.setQueryData(ticketKeys.detail(context.previousDetail.id), context.previousDetail);
       }
       toast.error(error.message);
     },

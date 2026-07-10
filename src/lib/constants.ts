@@ -42,3 +42,12 @@ export const CATEGORY_LABELS: Record<TicketCategory, string> = {
   feature_request: "Feature Request",
   other: "Other",
 };
+
+/** Category accent used for the color bar on board cards. */
+export const CATEGORY_COLORS: Record<TicketCategory, string> = {
+  billing: "bg-amber-500",
+  technical: "bg-blue-500",
+  account: "bg-violet-600",
+  feature_request: "bg-emerald-500",
+  other: "bg-slate-500",
+};

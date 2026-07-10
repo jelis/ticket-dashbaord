@@ -26,12 +26,12 @@ export type StatusChangeCheck =
 /**
  * Validates a status change against both lifecycle rules:
  * 1. Only forward transitions along the lifecycle are allowed.
- * 2. A ticket needs at least one comment before it can be resolved.
+ * 2. A ticket needs at least one resolution note before it can be resolved.
  */
 export function checkStatusChange(
   from: TicketStatus,
   to: TicketStatus,
-  commentCount: number,
+  resolutionNoteCount: number,
 ): StatusChangeCheck {
   if (from === to) {
     return {
@@ -54,11 +54,11 @@ export function checkStatusChange(
     };
   }
 
-  if (to === "resolved" && commentCount === 0) {
+  if (to === "resolved" && resolutionNoteCount === 0) {
     return {
       allowed: false,
       reason:
-        "A ticket must have at least one comment before it can be resolved.",
+        "A ticket must have at least one resolution note before it can be resolved.",
     };
   }
 

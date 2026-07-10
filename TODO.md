@@ -1,0 +1,18 @@
+- Lint
+- pre-commit
+- Storybook
+- Mobile 
+- Dark / Light Mode
+- White Label for Tenants 
+- AI Features und möglichkeit ein ai key hinzuzufügen 
+- tailwind colors and button definitions 
+- retry immer einabuen 
+- unverwendete dateien löschen 
+- logo generieren
+- als app runterladen 
+- server side rendering 
+- login / mehrere rollen 
+- admin kann blueprint erstellen 
+- agenten nur nach regeln schieben 
+- unit tests für die regeln aus dem text 
+- 

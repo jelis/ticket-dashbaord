@@ -15,6 +15,7 @@ export interface CommentDTO {
   id: number;
   ticketId: number;
   body: string;
+  isResolutionNote: boolean;
   createdAt: string;
   author: AgentSummary | null;
 }
@@ -36,6 +37,8 @@ export interface TicketListItemDTO {
   commentCount: number;
 }
 
+export type Ticket = TicketListItemDTO;
+
 export interface TicketDetailDTO extends TicketListItemDTO {
   comments: CommentDTO[];
 }
@@ -47,7 +50,7 @@ export interface RelatedTicketDTO {
   priority: TicketPriority;
   category: string;
   createdAt: string;
-  trgmSimilarity: number;
+  sameCategory: boolean;
   tagOverlapRatio: number;
   score: number;
 }

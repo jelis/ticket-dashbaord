@@ -69,6 +69,9 @@ export const comments = pgTable(
       onDelete: "set null",
     }),
     body: text("body").notNull(),
+    isResolutionNote: integer("is_resolution_note", { mode: "boolean" })
+      .notNull()
+      .default(false),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

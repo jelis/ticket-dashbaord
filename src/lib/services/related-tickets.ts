@@ -2,43 +2,9 @@ import { sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import type { TicketPriority, TicketStatus } from "@/lib/constants";
+import { CATEGORY_WEIGHT, TAG_WEIGHT } from "./related-scoring";
 
-/**
- * Related tickets are scored with a weighted combination of
- * pg_trgm text similarity (title + description) and tag overlap:
- *
- *   score = trgm_similarity * 0.6 + tag_overlap_ratio * 0.4
- *
- * Tag overlap is the Jaccard ratio: |intersection| / |union|.
- */
-export const TRGM_WEIGHT = 0.6;
-export const TAG_WEIGHT = 0.4;
-
-export function tagOverlapRatio(
-  sourceTags: readonly string[],
-  candidateTags: readonly string[],
-): number {
-  if (sourceTags.length === 0 && candidateTags.length === 0) {
-    return 0;
-  }
-  const source = new Set(sourceTags);
-  const candidate = new Set(candidateTags);
-  let intersection = 0;
-  for (const tag of candidate) {
-    if (source.has(tag)) {
-      intersection += 1;
-    }
-  }
-  const union = source.size + candidate.size - intersection;
-  return union === 0 ? 0 : intersection / union;
-}
-
-export function relatedScore(
-  trgmSimilarity: number,
-  tagOverlap: number,
-): number {
-  return trgmSimilarity * TRGM_WEIGHT + tagOverlap * TAG_WEIGHT;
-}
+export { CATEGORY_WEIGHT, TAG_WEIGHT } from "./related-scoring";
 
 export interface RelatedTicket {
   id: number;
@@ -47,15 +13,17 @@ export interface RelatedTicket {
   priority: TicketPriority;
   category: string;
   createdAt: string;
-  trgmSimilarity: number;
+  sameCategory: boolean;
   tagOverlapRatio: number;
   score: number;
 }
 
 /**
- * Finds the top `limit` tickets most similar to the given ticket.
- * Scoring runs entirely in PostgreSQL so it can use the GIN trigram
- * index and only ship the top N rows to the app.
+ * Finds the top `limit` tickets most related to the given ticket.
+ * The ranking favors tickets in the same category and then uses
+ * shared-tag overlap to break ties within that support topic.
+ * The whole computation runs in PostgreSQL so only the top N rows
+ * leave the database.
  *
  * Returns null when the source ticket does not exist.
  */
@@ -65,7 +33,7 @@ export async function findRelatedTickets(
 ): Promise<RelatedTicket[] | null> {
   const source = await db.query.tickets.findFirst({
     where: (tickets, { eq }) => eq(tickets.id, ticketId),
-    columns: { id: true, title: true, description: true },
+    columns: { id: true, category: true },
     with: { tags: { columns: { tag: true } } },
   });
 
@@ -73,9 +41,9 @@ export async function findRelatedTickets(
     return null;
   }
 
-  const sourceText = `${source.title} ${source.description}`;
   const sourceTags = source.tags.map((row) => row.tag);
   const sourceTagCount = sourceTags.length;
+  const sourceCategory = source.category;
   // Bound as a single jsonb parameter; drizzle would expand a raw JS array
   // into a tuple, which PostgreSQL cannot treat as an array.
   const sourceTagsJson = JSON.stringify(sourceTags);
@@ -100,7 +68,7 @@ export async function findRelatedTickets(
         t.priority,
         t.category,
         t.created_at AS "createdAt",
-        similarity(t.title || ' ' || t.description, ${sourceText})::float8 AS "trgmSimilarity",
+        (t.category = ${sourceCategory}) AS "sameCategory",
         COALESCE(
           ct.overlap_count::float8
             / NULLIF(${sourceTagCount} + ct.tag_count - ct.overlap_count, 0),
@@ -112,7 +80,7 @@ export async function findRelatedTickets(
     )
     SELECT
       *,
-      ("trgmSimilarity" * ${TRGM_WEIGHT} + "tagOverlapRatio" * ${TAG_WEIGHT})::float8 AS score
+      ((CASE WHEN "sameCategory" THEN 1 ELSE 0 END) * ${CATEGORY_WEIGHT} + "tagOverlapRatio" * ${TAG_WEIGHT})::float8 AS score
     FROM scored
     ORDER BY score DESC, id ASC
     LIMIT ${limit}
