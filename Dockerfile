@@ -25,7 +25,7 @@ ENV NODE_ENV=development
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY . .
 EXPOSE 3000
-CMD ["sh", "-lc", "if [ ! -x node_modules/.bin/next ]; then pnpm install --frozen-lockfile; fi && ./node_modules/.bin/next dev --hostname 0.0.0.0 --port 3000 --turbopack"]
+CMD ["sh", "-lc", "./node_modules/.bin/next dev --hostname 0.0.0.0 --port 3000"]
 
 FROM base AS runner
 ENV NODE_ENV=production

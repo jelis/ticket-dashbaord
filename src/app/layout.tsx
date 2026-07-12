@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
+import "./swagger-ui.css";
 import "./globals.css";
 
 import { Providers } from "@/components/providers";

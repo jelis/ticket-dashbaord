@@ -27,19 +27,19 @@ pnpm dev                        # http://localhost:3000
 
 ## Scripts
 
-| Command | Description |
-| --- | --- |
-| `pnpm dev` | Dev server (Turbopack) |
-| `pnpm build` / `pnpm start` | Production build / serve |
-| `pnpm test` | Run Vitest suite once (`pnpm test:watch` to watch) |
-| `pnpm test:e2e` / `pnpm test:e2e:headed` | Playwright smoke tests for the app |
-| `pnpm storybook` | Component catalog at <http://localhost:6006> |
-| `pnpm build-storybook` | Static Storybook build |
-| `pnpm lint` | ESLint |
-| `pnpm db:generate` | Generate migration from schema changes |
-| `pnpm db:migrate` | Apply migrations |
-| `pnpm db:seed` | Seed fixture data (always wipes and reseeds) |
-| `pnpm db:studio` | Drizzle Studio |
+| Command                                  | Description                                        |
+| ---------------------------------------- | -------------------------------------------------- |
+| `pnpm dev`                               | Dev server                                         |
+| `pnpm build` / `pnpm start`              | Production build / serve                           |
+| `pnpm test`                              | Run Vitest suite once (`pnpm test:watch` to watch) |
+| `pnpm test:e2e` / `pnpm test:e2e:headed` | Playwright smoke tests for the app                 |
+| `pnpm storybook`                         | Component catalog at <http://localhost:6006>       |
+| `pnpm build-storybook`                   | Static Storybook build                             |
+| `pnpm lint`                              | ESLint                                             |
+| `pnpm db:generate`                       | Generate migration from schema changes             |
+| `pnpm db:migrate`                        | Apply migrations                                   |
+| `pnpm db:seed`                           | Seed fixture data (always wipes and reseeds)       |
+| `pnpm db:studio`                         | Drizzle Studio                                     |
 
 ## Authentication & roles
 
@@ -47,11 +47,11 @@ Sign-in is demo-grade by design: `/login` lists every seeded account and sets an
 
 Set `SESSION_SECRET` in production if you want deployment-specific session signing. When it is omitted, the app falls back to the checked-in demo secret so preview and Vercel deployments still boot.
 
-| Role | Tenant | Can do |
-| --- | --- | --- |
-| **Super Admin** | none (platform-level) | Everything, in any tenant; only role that sees the organization switcher |
-| **Admin** | own tenant | Everything inside their tenant: create/edit/delete tickets and agents, analytics |
-| **Agent** | own tenant | View tickets, move them through the status flow, comment; sees only their own data on `/profile` — no Agents or Analytics pages |
+| Role            | Tenant                | Can do                                                                                                                          |
+| --------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| **Super Admin** | none (platform-level) | Everything, in any tenant; only role that sees the organization switcher                                                        |
+| **Admin**       | own tenant            | Everything inside their tenant: create/edit/delete tickets and agents, analytics                                                |
+| **Agent**       | own tenant            | View tickets, move them through the status flow, comment; sees only their own data on `/profile` — no Agents or Analytics pages |
 
 The seed makes the first agent of each tenant its admin and adds one tenant-less super admin (`Sam Rivera`). Enforcement is server-side in every route handler (`requireAuth` in `src/lib/services/auth.ts`): admins/agents have their tenant forced from the session (a forged `x-tenant-id` header is ignored), management endpoints return 403 for the agent role, and comment authorship always comes from the session. UI gating (hidden nav items, redirects) is convenience on top.
 
@@ -61,19 +61,19 @@ All endpoints validate input with Zod and return structured errors: `{ "error": 
 
 **Multi-tenancy**: super admins pick their tenant via the `x-tenant-id` header (sent by the app's API client) or the `tenant_id` cookie (set by the sidebar's organization switcher); admins and agents are always locked to their own tenant. All data (tickets, agents, comments) is isolated per tenant. See [ARCHITECTURE.md](ARCHITECTURE.md#multi-tenancy) for the end-to-end flow.
 
-| Method | Path | Notes |
-| --- | --- | --- |
-| GET | `/api/auth/users` | Accounts for the demo login screen (unauthenticated by design) |
-| POST | `/api/auth/login` / `/api/auth/logout` | Set / clear the session cookie |
-| GET | `/api/auth/me` | Current session user |
-| GET | `/api/tenants` | Tenants visible to the user (all for super admins, own otherwise) |
-| GET/POST | `/api/agents` | List / create agents (POST: admin+) |
-| GET/PUT/DELETE | `/api/agents/[id]` | Update name/email; delete returns 409 if agent requested tickets (PUT/DELETE: admin+) |
-| GET/POST | `/api/tickets` | `?status=&priority=` filters; create validates requester/assignee exist (POST: admin+) |
-| GET/PUT/DELETE | `/api/tickets/[id]` | PUT cannot change status (strict schema) (PUT/DELETE: admin+) |
-| GET/PATCH | `/api/tickets/[id]/status` | Read current/valid next statuses; PATCH enforces lifecycle + "resolved needs a comment" (all roles) |
-| GET/POST | `/api/tickets/[id]/comments` | Comments; the author is always the signed-in user (all roles) |
-| GET | `/api/tickets/[id]/related?n=3` | weighted hybrid ranking: text cosine similarity, category match, tag Jaccard, and linked-entity overlap; the ticket detail sidebar lets you change `n` and rerun the lookup; see [TESTING.md](TESTING.md) for the test strategy |
+| Method         | Path                                   | Notes                                                                                                                                                                                                                           |
+| -------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET            | `/api/auth/users`                      | Accounts for the demo login screen (unauthenticated by design)                                                                                                                                                                  |
+| POST           | `/api/auth/login` / `/api/auth/logout` | Set / clear the session cookie                                                                                                                                                                                                  |
+| GET            | `/api/auth/me`                         | Current session user                                                                                                                                                                                                            |
+| GET            | `/api/tenants`                         | Tenants visible to the user (all for super admins, own otherwise)                                                                                                                                                               |
+| GET/POST       | `/api/agents`                          | List / create agents (POST: admin+)                                                                                                                                                                                             |
+| GET/PUT/DELETE | `/api/agents/[id]`                     | Update name/email; delete returns 409 if agent requested tickets (PUT/DELETE: admin+)                                                                                                                                           |
+| GET/POST       | `/api/tickets`                         | `?status=&priority=` filters; create validates requester/assignee exist (POST: admin+)                                                                                                                                          |
+| GET/PUT/DELETE | `/api/tickets/[id]`                    | PUT cannot change status (strict schema) (PUT/DELETE: admin+)                                                                                                                                                                   |
+| GET/PATCH      | `/api/tickets/[id]/status`             | Read current/valid next statuses; PATCH enforces lifecycle + "resolved needs a comment" (all roles)                                                                                                                             |
+| GET/POST       | `/api/tickets/[id]/comments`           | Comments; the author is always the signed-in user (all roles)                                                                                                                                                                   |
+| GET            | `/api/tickets/[id]/related?n=3`        | weighted hybrid ranking: text cosine similarity, category match, tag Jaccard, and linked-entity overlap; the ticket detail sidebar lets you change `n` and rerun the lookup; see [TESTING.md](TESTING.md) for the test strategy |
 
 ### Related tickets
 
@@ -140,6 +140,8 @@ When adding a component, add a story per meaningful visual state; if it has call
 - `/agents` — agent list + create form (admin+ only; agents are redirected to `/profile`)
 - `/analytics` — tenant-wide charts (admin+)
 - `/profile` — the signed-in user's own details and assigned tickets (all roles)
+- `/docs` — rendered repository markdown docs (README, architecture, testing, German quick start)
+- `/docs/api` — Swagger UI for the REST API contract
 
 ## Project structure
 

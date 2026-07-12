@@ -46,7 +46,7 @@ services:
       - "3000:3000"
     volumes:
       - .:/app
-      - /app/node_modules
+      - web_node_modules:/app/node_modules
     depends_on:
       postgres:
         condition: service_healthy
@@ -55,3 +55,4 @@ services:
 
 volumes:
   postgres_data:
+  web_node_modules:
