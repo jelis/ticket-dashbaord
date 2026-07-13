@@ -2,6 +2,8 @@
 
 Full-stack ticket dashboard: Next.js 15 (App Router) + Tailwind v4 + shadcn/ui, Drizzle ORM + PostgreSQL 16, TanStack Query v5, Vitest, Storybook. See [ARCHITECTURE.md](ARCHITECTURE.md) for design decisions.
 
+**Live demo**: <https://support-desk-omega.vercel.app/tickets>
+
 Deutsche Kurzfassung (Architektur & Schnellstart): [README.de.md](README.de.md)
 
 ## Quick start (Docker, one command)
